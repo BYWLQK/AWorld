@@ -41,6 +41,7 @@ class OpenAIChatCompletionForm(BaseModel):
     model: Optional[str] = Field(default=None)
     messages: Optional[list[OpenAIChatMessage]] = Field(default_factory=list)
     metadata: dict = Field(default_factory=dict)
+    config: dict = Field(default_factory=dict)
 
     model_config = ConfigDict(extra="allow")
 

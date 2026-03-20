@@ -1,14 +1,15 @@
-import uvicorn
 from contextlib import asynccontextmanager
 from typing import Union, Optional, Callable, List, Dict, Any, TYPE_CHECKING
+
+import uvicorn
 from fastapi import FastAPI, Request, APIRouter, HTTPException, status
 from pydantic import BaseModel
+
+from aworld.core.context.amni import TaskInput, ApplicationContext
+from aworld.core.context.amni.config import AmniConfigFactory
 from .base import AppProtocol
 from ..core.agent_registry import LocalAgentRegistry
 from ..executors.local import LocalAgentExecutor
-from aworld.core.context.amni import TaskInput, ApplicationContext
-from aworld.core.context.amni.config import AmniConfigFactory
-from aworld.core.agent.swarm import Swarm
 
 if TYPE_CHECKING:
     from aworld.core.context.amni.state.common import OpenAIChatCompletionForm
@@ -39,8 +40,7 @@ async def handle_chat_completion_local(
         >>> response = await handle_chat_completion_local(form_data, request)
     """
     import uuid
-    import json
-    
+
     # Get agent from registry
     agent = LocalAgentRegistry.get_agent(form_data.model)
     if not agent:
@@ -85,9 +85,26 @@ async def handle_chat_completion_local(
         )
     
     # Get session_id and user_id from headers or generate new ones
-    session_id = request.headers.get("x-aworld-session-id") or str(uuid.uuid4().hex)
-    user_id = request.headers.get("x-aworld-user-id") or "http_user"
-    task_id = request.headers.get("x-aworld-task-id") or str(uuid.uuid4().hex)
+    config = form_data.config
+    user_id_in_config = None
+    thread_id_in_config = None
+    task_id_id_in_config = None
+    if "configurable" in config:
+        configurable = config["configurable"]
+        if "user_id" in configurable:
+            user_id_in_config = configurable["user_id"]
+        if "thread_id" in configurable:
+            thread_id_in_config = configurable["thread_id"]
+        if "task_id" in configurable:
+            task_id_id_in_config = configurable["task_id"]
+
+    session_id = request.headers.get("x-aworld-session-id") or thread_id_in_config or str(uuid.uuid4().hex)
+    user_id = request.headers.get("x-aworld-user-id") or user_id_in_config or "http_user"
+    task_id = request.headers.get("x-aworld-task-id") or task_id_id_in_config or str(uuid.uuid4().hex)
+
+    print(f"session_id: {session_id}")
+    print(f"user_id: {user_id}")
+    print(f"task_id: {task_id}")
     
     try:
         # Get context config from agent
