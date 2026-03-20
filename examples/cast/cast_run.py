@@ -26,7 +26,7 @@ def build_skill_run_agent():
             llm_api_key=os.environ.get("LLM_API_KEY"),
             llm_base_url=os.environ.get("LLM_BASE_URL", "https://api.openai.com/v1"),
             llm_temperature=0.7,
-            params={"max_completion_tokens": 40960}
+            params={"max_completion_tokens": 32768}
         ),
         # meta_learning_config=MetaLearningConfig(enabled=True,
         #                                         learning_knowledge_storage_base_path="~/.aworld/meta_learning")

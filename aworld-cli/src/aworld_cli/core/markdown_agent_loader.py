@@ -557,7 +557,7 @@ def parse_markdown_agent(md_file_path: Path) -> Optional[LocalAgent]:
                     llm_api_key=os.environ.get("LLM_API_KEY"),
                     llm_base_url=os.environ.get("LLM_BASE_URL", "https://api.openai.com/v1"),
                     llm_temperature=float(os.environ.get("LLM_TEMPERATURE", "0.1")),
-                    params={"max_completion_tokens": 40960}
+                    params={"max_completion_tokens": 32768}
                 )
                 logger.info(f"✅ Using default model config from environment variables")
 
