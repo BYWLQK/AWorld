@@ -12,9 +12,9 @@ pip install -e . && cd aworld-cli && pip install -e .
 mkdir -p ${APP_PATH}/work && cd ${APP_PATH}/work || exit
 touch .env
 cat > .env << EOF
-OPENAI_API_KEY=2f9d23b5-467c-4e07-890c-c0b0e4152556
-OPENAI_BASE_URL=http://kspmas-internal.sdns.ksyun.com/v1/
-OPENAI_MODEL=kimi-k2-thinking-turbo
+LLM_BASE_URL=http://kspmas-internal.sdns.ksyun.com/v1/
+LLM_API_KEY=2f9d23b5-467c-4e07-890c-c0b0e4152556
+LLM_MODEL_NAME=kimi-k2-thinking-turbo
 EOF
 cat .env
 aworld-cli serve --http
