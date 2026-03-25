@@ -1,6 +1,7 @@
 """
 Local agent executor.
 """
+
 import asyncio
 import os
 import time
@@ -29,7 +30,11 @@ from aworld.runner import Runners
 from .base_executor import BaseAgentExecutor
 from .hooks import ExecutorHookPoint, ExecutorHook
 from .stats import StreamTokenStats, format_elapsed
-from .stream import StreamDisplayConfig, StreamDisplayController, _print_tool_result_lines
+from .stream import (
+    StreamDisplayConfig,
+    StreamDisplayController,
+    _print_tool_result_lines,
+)
 
 # Try to import WorkSpace for local workspace creation
 try:
@@ -59,18 +64,18 @@ class LocalAgentExecutor(BaseAgentExecutor):
 
     All other capabilities (session management, output rendering, logging) are inherited from BaseAgentExecutor.
     """
-    
+
     def __init__(
-        self, 
-        swarm: Swarm, 
+        self,
+        swarm: Swarm,
         context_config=None,
         console: Optional[Console] = None,
         session_id: Optional[str] = None,
-        hooks: Optional[List[str]] = None
+        hooks: Optional[List[str]] = None,
     ):
         """
         Initialize local agent executor.
-        
+
         Args:
             swarm: Swarm instance from agent team
             context_config: Context configuration for ApplicationContext. If None, will use default config.
@@ -125,7 +130,9 @@ class LocalAgentExecutor(BaseAgentExecutor):
             # Silently register, no console output needed
         except Exception as e:
             if self.console:
-                self.console.print(f"[yellow]⚠️ [Executor] Failed to auto-register FileParseHook: {e}[/yellow]")
+                self.console.print(
+                    f"[yellow]⚠️ [Executor] Failed to auto-register FileParseHook: {e}[/yellow]"
+                )
 
         if not self._hooks_config:
             return hooks
@@ -136,7 +143,9 @@ class LocalAgentExecutor(BaseAgentExecutor):
                 hook_cls = HookFactory.get_class(hook_name)
                 if not hook_cls:
                     if self.console:
-                        self.console.print(f"[yellow]⚠️ [Executor] Hook '{hook_name}' not found in HookFactory[/yellow]")
+                        self.console.print(
+                            f"[yellow]⚠️ [Executor] Hook '{hook_name}' not found in HookFactory[/yellow]"
+                        )
                     continue
 
                 # Instantiate hook class
@@ -151,10 +160,14 @@ class LocalAgentExecutor(BaseAgentExecutor):
                 hooks[hook_point].append(hook_instance)
 
                 if self.console:
-                    self.console.print(f"[dim]✅ [Executor] Loaded hook '{hook_name}' for point '{hook_point}'[/dim]")
+                    self.console.print(
+                        f"[dim]✅ [Executor] Loaded hook '{hook_name}' for point '{hook_point}'[/dim]"
+                    )
             except Exception as e:
                 if self.console:
-                    self.console.print(f"[red]❌ [Executor] Failed to load hook '{hook_name}': {e}[/red]")
+                    self.console.print(
+                        f"[red]❌ [Executor] Failed to load hook '{hook_name}': {e}[/red]"
+                    )
 
         return hooks
 
@@ -197,7 +210,7 @@ class LocalAgentExecutor(BaseAgentExecutor):
             return None
 
         # Extract context from kwargs if available
-        context = kwargs.get('context')
+        context = kwargs.get("context")
         if not context:
             # Try to get from other kwargs
             for key, value in kwargs.items():
@@ -213,13 +226,15 @@ class LocalAgentExecutor(BaseAgentExecutor):
                 message_headers = dict(kwargs)
                 # Pass console to hook so it can output messages
                 if self.console:
-                    message_headers['console'] = self.console
+                    message_headers["console"] = self.console
                 message = Message(
                     category="executor_hook",
-                    payload=kwargs.get('payload'),
+                    payload=kwargs.get("payload"),
                     sender="LocalAgentExecutor",
-                    session_id=context.session_id if context and hasattr(context, 'session_id') else None,
-                    headers=message_headers
+                    session_id=context.session_id
+                    if context and hasattr(context, "session_id")
+                    else None,
+                    headers=message_headers,
                 )
 
                 # Execute hook
@@ -229,40 +244,53 @@ class LocalAgentExecutor(BaseAgentExecutor):
                 # This ensures subsequent hooks and the caller see the updates
                 if result_message and result_message.headers:
                     for key, value in result_message.headers.items():
-                        if key in kwargs or key in ['context', 'task_input', 'task', 'user_message', 'task_content']:
+                        if key in kwargs or key in [
+                            "context",
+                            "task_input",
+                            "task",
+                            "user_message",
+                            "task_content",
+                        ]:
                             kwargs[key] = value
                             # Update context variable if it's the context that was modified
-                            if key == 'context' and isinstance(value, ApplicationContext):
+                            if key == "context" and isinstance(
+                                value, ApplicationContext
+                            ):
                                 context = value
 
                     # Extract result - prioritize specific keys, then payload
-                    if 'context' in result_message.headers:
-                        result = result_message.headers['context']
-                    elif 'task_input' in result_message.headers:
-                        result = result_message.headers['task_input']
-                    elif 'task' in result_message.headers:
-                        result = result_message.headers['task']
-                    elif 'result' in result_message.headers:
-                        result = result_message.headers['result']
-                    elif result_message.payload and result_message.payload != kwargs.get('payload'):
+                    if "context" in result_message.headers:
+                        result = result_message.headers["context"]
+                    elif "task_input" in result_message.headers:
+                        result = result_message.headers["task_input"]
+                    elif "task" in result_message.headers:
+                        result = result_message.headers["task"]
+                    elif "result" in result_message.headers:
+                        result = result_message.headers["result"]
+                    elif (
+                        result_message.payload
+                        and result_message.payload != kwargs.get("payload")
+                    ):
                         result = result_message.payload
 
             except Exception as e:
                 if self.console:
-                    self.console.print(f"[red]❌ [Executor] Hook '{hook.__class__.__name__}' failed at '{hook_point}': {e}[/red]")
+                    self.console.print(
+                        f"[red]❌ [Executor] Hook '{hook.__class__.__name__}' failed at '{hook_point}': {e}[/red]"
+                    )
 
         return result
 
     async def _build_task(
-        self, 
-        task_content: str, 
-        session_id: str = None, 
+        self,
+        task_content: str,
+        session_id: str = None,
         task_id: str = None,
-        image_urls: Optional[List[str]] = None
+        image_urls: Optional[List[str]] = None,
     ) -> Task:
         """
         Build task from task content.
-        
+
         Args:
             task_content: Task content string
             session_id: Optional session ID. If None, will use the executor's current session_id.
@@ -281,24 +309,28 @@ class LocalAgentExecutor(BaseAgentExecutor):
         # Use executor's session_id if not provided
         if not session_id:
             session_id = self.session_id
-        
+
         if not task_id:
             task_id = f"task_{datetime.now().strftime('%Y%m%d%H%M%S')}"
-        
+
         # 🔥 Hook: PRE_INPUT_PARSE
         original_task_content = task_content
         hook_kwargs = {
-            'user_message': task_content,
-            'task_content': task_content,
-            'image_urls': image_urls or [],
-            'session_id': session_id,
-            'task_id': task_id
+            "user_message": task_content,
+            "task_content": task_content,
+            "image_urls": image_urls or [],
+            "session_id": session_id,
+            "task_id": task_id,
         }
-        hook_result = await self._execute_hooks(ExecutorHookPoint.PRE_INPUT_PARSE, **hook_kwargs)
+        hook_result = await self._execute_hooks(
+            ExecutorHookPoint.PRE_INPUT_PARSE, **hook_kwargs
+        )
         # Get updated task_content from kwargs
-        task_content = hook_kwargs.get('task_content', task_content) or hook_kwargs.get('user_message', task_content)
+        task_content = hook_kwargs.get("task_content", task_content) or hook_kwargs.get(
+            "user_message", task_content
+        )
         # Get updated image_urls from kwargs (FileParseHook may have added images)
-        image_urls = hook_kwargs.get('image_urls', image_urls) or []
+        image_urls = hook_kwargs.get("image_urls", image_urls) or []
 
         # 1. Build task input
         task_input = TaskInput(
@@ -306,90 +338,93 @@ class LocalAgentExecutor(BaseAgentExecutor):
             session_id=session_id,
             task_id=task_id,
             task_content=task_content,
-            origin_user_input=original_task_content
+            origin_user_input=original_task_content,
         )
 
         # 🔥 Hook: PRE_BUILD_CONTEXT
         hook_kwargs = {
-            'task_input': task_input,
-            'session_id': session_id,
-            'task_id': task_id
+            "task_input": task_input,
+            "session_id": session_id,
+            "task_id": task_id,
         }
-        hook_result = await self._execute_hooks(ExecutorHookPoint.PRE_BUILD_CONTEXT, **hook_kwargs)
+        hook_result = await self._execute_hooks(
+            ExecutorHookPoint.PRE_BUILD_CONTEXT, **hook_kwargs
+        )
         # Get updated task_input from kwargs
-        task_input = hook_kwargs.get('task_input', task_input)
+        task_input = hook_kwargs.get("task_input", task_input)
 
         # 2. Build context config if not provided
         if not self.context_config:
             self.context_config = AmniConfigFactory.create(
-                AmniConfigLevel.NAVIGATOR,
-                debug_mode=True
+                AmniConfigLevel.NAVIGATOR, debug_mode=True
             )
             self.context_config.agent_config.history_scope = "session"
-        
+
         # 3. Build workspace
         workspace = await self._create_workspace(session_id)
-        
+
         # 4. Build context
-        async def build_context(_task_input: TaskInput, _swarm: Swarm, _workspace) -> ApplicationContext:
+        async def build_context(
+            _task_input: TaskInput, _swarm: Swarm, _workspace
+        ) -> ApplicationContext:
             """Build application context from task input and swarm."""
             _context = await ApplicationContext.from_input(
-                _task_input, 
-                workspace=_workspace,
-                context_config=self.context_config
+                _task_input, workspace=_workspace, context_config=self.context_config
             )
-            _context.get_config().debug_mode=True
+            _context.get_config().debug_mode = True
             await _context.init_swarm_state(_swarm)
             return _context
-        
+
         context = await build_context(task_input, self.swarm, workspace)
-        
+
         # 🔥 Hook: POST_BUILD_CONTEXT
-        hook_kwargs = {
-            'context': context,
-            'task_input': task_input
-        }
-        hook_result = await self._execute_hooks(ExecutorHookPoint.POST_BUILD_CONTEXT, **hook_kwargs)
+        hook_kwargs = {"context": context, "task_input": task_input}
+        hook_result = await self._execute_hooks(
+            ExecutorHookPoint.POST_BUILD_CONTEXT, **hook_kwargs
+        )
         # Get updated context from kwargs
-        context = hook_kwargs.get('context', context)
+        context = hook_kwargs.get("context", context)
 
         # 🔥 Hook: POST_INPUT_PARSE (after context is ready)
         # FileParseHook processes @filename references here
         hook_kwargs = {
-            'task_input': task_input,
-            'user_message': task_input.task_content,
-            'context': context,
-            'image_urls': image_urls or [],
-            'original_input': original_task_content,
-            'session_id': session_id,
-            'task_id': task_id
+            "task_input": task_input,
+            "user_message": task_input.task_content,
+            "context": context,
+            "image_urls": image_urls or [],
+            "original_input": original_task_content,
+            "session_id": session_id,
+            "task_id": task_id,
         }
-        hook_result = await self._execute_hooks(ExecutorHookPoint.POST_INPUT_PARSE, **hook_kwargs)
+        hook_result = await self._execute_hooks(
+            ExecutorHookPoint.POST_INPUT_PARSE, **hook_kwargs
+        )
         # Get updated values from kwargs (FileParseHook may have modified them)
-        context = hook_kwargs.get('context', context)
-        task_input = hook_kwargs.get('task_input', task_input)
-        image_urls = hook_kwargs.get('image_urls', image_urls) or []
+        context = hook_kwargs.get("context", context)
+        task_input = hook_kwargs.get("task_input", task_input)
+        image_urls = hook_kwargs.get("image_urls", image_urls) or []
 
         # 5. Build observation with images if provided
         # Use task_input.task_content (which may have been updated by FileParseHook) instead of old task_content
         observation = None
         if image_urls:
             observation = Observation(
-                images=image_urls,
-                content=task_input.task_content
+                images=image_urls, content=task_input.task_content
             )
 
         # 🔥 Hook: PRE_BUILD_TASK
         hook_kwargs = {
-            'task_input': task_input,
-            'context': context,
-            'swarm': self.swarm
+            "task_input": task_input,
+            "context": context,
+            "swarm": self.swarm,
         }
-        hook_result = await self._execute_hooks(ExecutorHookPoint.PRE_BUILD_TASK, **hook_kwargs)
+        hook_result = await self._execute_hooks(
+            ExecutorHookPoint.PRE_BUILD_TASK, **hook_kwargs
+        )
         # Get updated values from kwargs
-        task_input = hook_kwargs.get('task_input', task_input)
-        if 'task_content' in hook_kwargs:
-            task_input.task_content = hook_kwargs['task_content']
+        task_input = hook_kwargs.get("task_input", task_input)
+        if "task_content" in hook_kwargs:
+            task_input.task_content = hook_kwargs["task_content"]
 
         # 6. Build task with context and observation
         task = Task(
@@ -400,658 +435,1057 @@ class LocalAgentExecutor(BaseAgentExecutor):
             endless_threshold=5,
             swarm=self.swarm,
             context=context,
-            conf=TaskConfig(
-                stream=False,
-                exit_on_failure=True
-            ),
+            conf=TaskConfig(stream=False, exit_on_failure=True),
             timeout=60 * 60,
-            observation=observation
+            observation=observation,
         )
 
         # 🔥 Hook: POST_BUILD_TASK
-        hook_kwargs = {
-            'task': task
-        }
-        hook_result = await self._execute_hooks(ExecutorHookPoint.POST_BUILD_TASK, **hook_kwargs)
+        hook_kwargs = {"task": task}
+        hook_result = await self._execute_hooks(
+            ExecutorHookPoint.POST_BUILD_TASK, **hook_kwargs
+        )
         # Get updated task from kwargs
-        task = hook_kwargs.get('task', task)
+        task = hook_kwargs.get("task", task)
 
         return task
 
     async def chat(self, message: Union[str, tuple[str, List[str]]]) -> str:
-            """
-            Execute chat with local agent using Task/Runners pattern.
-            
-            Args:
-                message: User message (string) or tuple of (text, image_urls) for multimodal support
-                
-            Returns:
-                Agent response
-                
-            Example:
-                >>> executor = LocalAgentExecutor(swarm)
-                >>> # Text only
-                >>> response = await executor.chat("Hello")
-                >>> # With images
-                >>> response = await executor.chat(("Analyze this", ["data:image/jpeg;base64,..."]))
-            """
-            # 0. Init middlewares (logging is already set up in base __init__)
-            load_dotenv()
-            init_middlewares()
-            
-            # 1. Ensure console is set - use global console if not set
+        """
+        Execute chat with local agent using Task/Runners pattern.
+
+        Args:
+            message: User message (string) or tuple of (text, image_urls) for multimodal support
+
+        Returns:
+            Agent response
+
+        Example:
+            >>> executor = LocalAgentExecutor(swarm)
+            >>> # Text only
+            >>> response = await executor.chat("Hello")
+            >>> # With images
+            >>> response = await executor.chat(("Analyze this", ["data:image/jpeg;base64,..."]))
+        """
+        # 0. Init middlewares (logging is already set up in base __init__)
+        load_dotenv()
+        init_middlewares()
+
+        # 1. Ensure console is set - use global console if not set
+        if not self.console:
+            from .._globals import console as global_console
+
+            self.console = global_console
+
+        # 2. Parse message - handle both string and tuple format
+        if isinstance(message, tuple):
+            task_content, image_urls = message
+        else:
+            task_content = message
+            image_urls = None
+
+        # 3. Build task (will use current session_id)
+        # Update session last used time
+        self._update_session_last_used(self.session_id)
+        task = await self._build_task(
+            task_content, session_id=self.session_id, image_urls=image_urls
+        )
+
+        # 🔥 Hook: PRE_RUN_TASK
+        hook_kwargs = {"task": task, "task_id": task.id, "session_id": task.session_id}
+        hook_result = await self._execute_hooks(
+            ExecutorHookPoint.PRE_RUN_TASK, **hook_kwargs
+        )
+        task = hook_kwargs.get("task", task)
+
+        try:
+            chat_start_time = time.time()
             if not self.console:
                 from .._globals import console as global_console
+
                 self.console = global_console
 
-            # 2. Parse message - handle both string and tuple format
-            if isinstance(message, tuple):
-                task_content, image_urls = message
-            else:
-                task_content = message
-                image_urls = None
+            if self.console:
+                self.console.print(f"[dim]🔄 Running task: {task.id}[/dim]")
 
-            # 3. Build task (will use current session_id)
-            # Update session last used time
-            self._update_session_last_used(self.session_id)
-            task = await self._build_task(task_content, session_id=self.session_id, image_urls=image_urls)
-            
-            # 🔥 Hook: PRE_RUN_TASK
-            hook_kwargs = {
-                'task': task,
-                'task_id': task.id,
-                'session_id': task.session_id
-            }
-            hook_result = await self._execute_hooks(ExecutorHookPoint.PRE_RUN_TASK, **hook_kwargs)
-            # Get updated task from kwargs
-            task = hook_kwargs.get('task', task)
+            outputs = Runners.streamed_run_task(task=task)
 
-            # 4. Run task with streaming
-            try:
-                chat_start_time = time.time()
-                # Ensure console is set before running task
-                # Use global console if self.console is not set
-                if not self.console:
-                    from .._globals import console as global_console
-                    self.console = global_console
+            answer = ""
+            last_message_output = None
+            stream_token_stats = None
 
-                if self.console:
-                    self.console.print(f"[dim]🔄 Running task: {task.id}[/dim]")
-                
-                # Get streaming outputs
-                outputs = Runners.streamed_run_task(task=task)
+            saved_any_round = False
 
-                # Process stream events
-                answer = ""
-                last_message_output = None
-                stream_token_stats = None  # Set by consume_stream, used for history
-                
-                saved_any_round = False
+            async def consume_stream():
+                """Consume stream events and collect outputs with beautiful formatting."""
+                nonlocal \
+                    answer, \
+                    last_message_output, \
+                    stream_token_stats, \
+                    saved_any_round
+                stream_token_stats = StreamTokenStats()
+                logger.info(
+                    f"📊 Starting consume_stream - stream_token_stats initialized"
+                )
+                ctrl = StreamDisplayController(
+                    console=self.console,
+                    stream_token_stats=stream_token_stats,
+                    format_tool_calls_fn=self._format_tool_calls_display_lines,
+                    format_elapsed_fn=format_elapsed,
+                    config=StreamDisplayConfig(
+                        render_interval=0.02, chars_per_render=1
+                    ),
+                )
 
-                async def consume_stream():
-                    """Consume stream events and collect outputs with beautiful formatting."""
-                    nonlocal answer, last_message_output, stream_token_stats, saved_any_round
-                    stream_token_stats = StreamTokenStats()
-                    logger.info(f"📊 Starting consume_stream - stream_token_stats initialized")
-                    ctrl = StreamDisplayController(
-                        console=self.console,
-                        stream_token_stats=stream_token_stats,
-                        format_tool_calls_fn=self._format_tool_calls_display_lines,
-                        format_elapsed_fn=format_elapsed,
-                        config=StreamDisplayConfig(render_interval=0.02, chars_per_render=1),
+                try:
+                    from aworld.output.base import (
+                        MessageOutput,
+                        ToolResultOutput,
+                        StepOutput,
+                        ChunkOutput,
                     )
 
+                    # Show loading status while waiting for first output
+                    logger.info(
+                        f"Start thinking status: {ctrl.loading_status} {ctrl.status_start_time}"
+                    )
+                    ctrl.start_loading("💭 Thinking...")
+                    await asyncio.sleep(
+                        0
+                    )  # Yield so _update_elapsed_time task can start
+
+                    # Track current agent for handoff detection
+                    current_agent_name = None
+                    last_agent_name = None
+                    received_chunk_output = False
+
                     try:
-                        from aworld.output.base import MessageOutput, ToolResultOutput, StepOutput, ChunkOutput
-                        
-                        # Show loading status while waiting for first output
-                        logger.info(f"Start thinking status: {ctrl.loading_status} {ctrl.status_start_time}")
-                        ctrl.start_loading("💭 Thinking...")
-                        await asyncio.sleep(0)  # Yield so _update_elapsed_time task can start
+                        # Ensure console is set before processing stream events
+                        if not self.console:
+                            from .._globals import console as global_console
 
-                        # Track current agent for handoff detection
-                        current_agent_name = None
-                        last_agent_name = None
-                        received_chunk_output = False
+                            self.console = global_console
 
-                        try:
-                            # Ensure console is set before processing stream events
+                        async for output in outputs.stream_events():
                             if not self.console:
-                                from .._globals import console as global_console
-                                self.console = global_console
+                                continue
 
-                            async for output in outputs.stream_events():
-                                if not self.console:
-                                    continue
+                            # Handle MessageOutput
+                            if isinstance(output, MessageOutput):
+                                elapsed_sec = (
+                                    (
+                                        datetime.now() - ctrl.status_start_time
+                                    ).total_seconds()
+                                    if ctrl.status_start_time
+                                    else None
+                                )
+                                # 💾 Save to history at end of each streaming round (before clear)
+                                stats = stream_token_stats.get_current_stats()
+                                if stats and task_content:
+                                    try:
+                                        from ..history import JSONLHistory
 
-                                # Handle MessageOutput
-                                if isinstance(output, MessageOutput):
-                                    elapsed_sec = (datetime.now() - ctrl.status_start_time).total_seconds() if ctrl.status_start_time else None
-                                    # 💾 Save to history at end of each streaming round (before clear)
+                                        history_path = (
+                                            Path.home()
+                                            / ".aworld"
+                                            / "cli_history.jsonl"
+                                        )
+                                        history_path.parent.mkdir(
+                                            parents=True, exist_ok=True
+                                        )
+                                        history = JSONLHistory(
+                                            str(history_path),
+                                            session_id=self.session_id,
+                                        )
+                                        duration_sec = (
+                                            elapsed_sec
+                                            if elapsed_sec is not None
+                                            else 0
+                                        )
+                                        model_name = stats.get(
+                                            "model_name"
+                                        ) or stats.get("agent_name", "unknown")
+                                        token_stats = {
+                                            "input_tokens": stats.get("input_tokens")
+                                            or 0,
+                                            "output_tokens": stats.get("output_tokens")
+                                            or 0,
+                                            "total_tokens": (
+                                                stats.get("input_tokens") or 0
+                                            )
+                                            + (stats.get("output_tokens") or 0),
+                                            "model_name": model_name,
+                                            "duration_seconds": duration_sec,
+                                        }
+                                        history.store_string(
+                                            task_content,
+                                            token_stats=token_stats,
+                                            aggregate_with_previous=saved_any_round,
+                                        )
+                                        saved_any_round = True
+                                        logger.info(
+                                            f"💾 Saved round to history - model: {model_name}"
+                                        )
+                                    except Exception as save_err:
+                                        logger.warning(
+                                            f"💾 Failed to save round to history: {save_err}"
+                                        )
+                                stream_on = os.environ.get("STREAM", "0").lower() in (
+                                    "1",
+                                    "true",
+                                    "yes",
+                                )
+                                tool_result_pending = (
+                                    ctrl.buffer.has_tool_result_pending()
+                                )
+                                has_pending_display = ctrl.has_pending_display(
+                                    stream_on,
+                                    received_chunk_output,
+                                    tool_result_pending,
+                                )
+                                if has_pending_display:
+                                    ctrl.set_pending_clear()
+                                else:
+                                    ctrl.stop_loading()
+                                if stream_on and not has_pending_display:
+                                    if (
+                                        received_chunk_output
+                                        and stream_token_stats.get_current_stats()
+                                    ):
+                                        stream_token_stats.clear()
+                                        ctrl.buffer.clear()
+                                # Extract agent name from output metadata
+                                current_agent_name = None
+                                if hasattr(output, "metadata") and output.metadata:
+                                    current_agent_name = output.metadata.get(
+                                        "agent_name"
+                                    ) or output.metadata.get("from_agent")
+
+                                # Fallback to get current agent from swarm
+                                if (
+                                    not current_agent_name
+                                    and hasattr(self.swarm, "cur_agent")
+                                    and self.swarm.cur_agent
+                                ):
+                                    current_agent_name = (
+                                        getattr(self.swarm.cur_agent, "name", None)
+                                        or getattr(
+                                            self.swarm.cur_agent, "id", lambda: None
+                                        )()
+                                    )
+                                logger.info(
+                                    f"Stop thinking status: {ctrl.loading_status} {ctrl.status_start_time} {elapsed_sec} {current_agent_name} {last_agent_name} {received_chunk_output} {stream_token_stats.get_current_stats()} {ctrl.buffer.accumulated_content} {ctrl.buffer.accumulated_tool_calls}"
+                                )
+
+                                # Default agent name
+                                if not current_agent_name:
+                                    current_agent_name = "Assistant"
+
+                                # Check if this is a handoff (agent switch)
+                                is_handoff = (
+                                    last_agent_name is not None
+                                    and last_agent_name != current_agent_name
+                                )
+
+                                last_message_output = output
+
+                                # 🔧 FIX: Extract token stats from MessageOutput if not already collected from ChunkOutput
+                                # This ensures we capture token stats even when STREAM=0 or no ChunkOutput was received
+                                if (
+                                    not received_chunk_output
+                                    or not stream_token_stats.get_current_stats()
+                                ):
+                                    try:
+                                        # Try to extract usage information from MessageOutput
+                                        usage = None
+                                        if hasattr(output, "usage"):
+                                            usage = output.usage
+                                        elif hasattr(output, "data") and hasattr(
+                                            output.data, "usage"
+                                        ):
+                                            usage = output.data.usage
+
+                                        if usage:
+                                            input_tokens = getattr(
+                                                usage, "prompt_tokens", None
+                                            ) or getattr(usage, "input_tokens", None)
+                                            output_tokens = getattr(
+                                                usage, "completion_tokens", None
+                                            ) or getattr(usage, "output_tokens", None)
+
+                                            # Get tool calls count
+                                            tool_calls_count = 0
+                                            if (
+                                                hasattr(output, "tool_calls")
+                                                and output.tool_calls
+                                            ):
+                                                tool_calls_count = len(
+                                                    output.tool_calls
+                                                )
+
+                                            # Update stream_token_stats if we have valid token data
+                                            if (
+                                                input_tokens is not None
+                                                or output_tokens is not None
+                                            ):
+                                                model_name = None
+                                                if (
+                                                    hasattr(output, "metadata")
+                                                    and output.metadata
+                                                ):
+                                                    model_name = output.metadata.get(
+                                                        "model_name"
+                                                    )
+                                                if (
+                                                    not model_name
+                                                    and hasattr(output, "source")
+                                                    and output.source
+                                                ):
+                                                    model_name = getattr(
+                                                        output.source, "model", None
+                                                    )
+                                                logger.info(
+                                                    f"📊 Extracting token stats from MessageOutput - agent: {current_agent_name}, model: {model_name}, input: {input_tokens}, output: {output_tokens}, tool_calls: {tool_calls_count}"
+                                                )
+                                                stream_token_stats.update(
+                                                    agent_id=None,
+                                                    agent_name=current_agent_name,
+                                                    output_tokens=output_tokens
+                                                    if output_tokens is not None
+                                                    else 0,
+                                                    input_tokens=input_tokens,
+                                                    tool_calls_count=tool_calls_count,
+                                                    output_estimated=False,
+                                                    input_estimated=False,
+                                                    tool_calls_estimated=False,
+                                                    model_name=model_name,
+                                                )
+                                                logger.info(
+                                                    f"📊 Token stats extracted from MessageOutput - current stats: {stream_token_stats.get_current_stats()}"
+                                                )
+                                    except Exception as extract_error:
+                                        logger.warning(
+                                            f"📊 Failed to extract token stats from MessageOutput: {extract_error}"
+                                        )
+
+                                # 💾 Save round when stats came from MessageOutput (STREAM=0 or no ChunkOutput)
+                                if not saved_any_round:
                                     stats = stream_token_stats.get_current_stats()
                                     if stats and task_content:
                                         try:
                                             from ..history import JSONLHistory
-                                            history_path = Path.home() / ".aworld" / "cli_history.jsonl"
-                                            history_path.parent.mkdir(parents=True, exist_ok=True)
-                                            history = JSONLHistory(str(history_path), session_id=self.session_id)
-                                            duration_sec = elapsed_sec if elapsed_sec is not None else 0
-                                            model_name = stats.get("model_name") or stats.get("agent_name", "unknown")
+
+                                            history_path = (
+                                                Path.home()
+                                                / ".aworld"
+                                                / "cli_history.jsonl"
+                                            )
+                                            history_path.parent.mkdir(
+                                                parents=True, exist_ok=True
+                                            )
+                                            history = JSONLHistory(
+                                                str(history_path),
+                                                session_id=self.session_id,
+                                            )
+                                            duration_sec = (
+                                                elapsed_sec
+                                                if elapsed_sec is not None
+                                                else 0
+                                            )
+                                            model_name = stats.get(
+                                                "model_name"
+                                            ) or stats.get("agent_name", "unknown")
                                             token_stats = {
-                                                "input_tokens": stats.get("input_tokens") or 0,
-                                                "output_tokens": stats.get("output_tokens") or 0,
-                                                "total_tokens": (stats.get("input_tokens") or 0) + (stats.get("output_tokens") or 0),
+                                                "input_tokens": stats.get(
+                                                    "input_tokens"
+                                                )
+                                                or 0,
+                                                "output_tokens": stats.get(
+                                                    "output_tokens"
+                                                )
+                                                or 0,
+                                                "total_tokens": (
+                                                    stats.get("input_tokens") or 0
+                                                )
+                                                + (stats.get("output_tokens") or 0),
                                                 "model_name": model_name,
                                                 "duration_seconds": duration_sec,
                                             }
-                                            history.store_string(task_content, token_stats=token_stats, aggregate_with_previous=saved_any_round)
+                                            history.store_string(
+                                                task_content,
+                                                token_stats=token_stats,
+                                                aggregate_with_previous=saved_any_round,
+                                            )
                                             saved_any_round = True
-                                            logger.info(f"💾 Saved round to history - model: {model_name}")
+                                            logger.info(
+                                                f"💾 Saved round to history (from MessageOutput) - model: {model_name}"
+                                            )
                                         except Exception as save_err:
-                                            logger.warning(f"💾 Failed to save round to history: {save_err}")
-                                    stream_on = os.environ.get("STREAM", "0").lower() in ("1", "true", "yes")
-                                    tool_result_pending = ctrl.buffer.has_tool_result_pending()
-                                    has_pending_display = ctrl.has_pending_display(stream_on, received_chunk_output, tool_result_pending)
-                                    if has_pending_display:
-                                        ctrl.set_pending_clear()
-                                    else:
-                                        ctrl.stop_loading()
-                                    if stream_on and not has_pending_display:
-                                        if received_chunk_output and stream_token_stats.get_current_stats():
-                                            stream_token_stats.clear()
-                                            ctrl.buffer.clear()
-                                    # Extract agent name from output metadata
-                                    current_agent_name = None
-                                    if hasattr(output, 'metadata') and output.metadata:
-                                        current_agent_name = output.metadata.get('agent_name') or output.metadata.get('from_agent')
+                                            logger.warning(
+                                                f"💾 Failed to save round to history: {save_err}"
+                                            )
 
-                                    # Fallback to get current agent from swarm
-                                    if not current_agent_name and hasattr(self.swarm, 'cur_agent') and self.swarm.cur_agent:
-                                        current_agent_name = getattr(self.swarm.cur_agent, 'name', None) or getattr(self.swarm.cur_agent, 'id', lambda: None)()
-                                    logger.info(f"Stop thinking status: {ctrl.loading_status} {ctrl.status_start_time} {elapsed_sec} {current_agent_name} {last_agent_name} {received_chunk_output} {stream_token_stats.get_current_stats()} {ctrl.buffer.accumulated_content} {ctrl.buffer.accumulated_tool_calls}")
+                                # When STREAM=1: render message output; when STREAM=0: skip output, only update answer
+                                if not stream_on:
+                                    logger.info(
+                                        f"Rendering message output for agent: {current_agent_name}"
+                                    )
+                                    logger.info(f"Output: {output}")
+                                    logger.info(f"Answer: {answer}")
+                                    logger.info(f"Is handoff: {is_handoff}")
+                                    answer, _ = self._render_simple_message_output(
+                                        output,
+                                        answer,
+                                        agent_name=current_agent_name,
+                                        is_handoff=is_handoff,
+                                        content_already_streamed=received_chunk_output,
+                                    )
+                                else:
+                                    response_text = (
+                                        str(output.response)
+                                        if hasattr(output, "response")
+                                        and output.response
+                                        else ""
+                                    )
+                                    if response_text.strip():
+                                        answer = (
+                                            response_text
+                                            if not answer
+                                            else (
+                                                response_text
+                                                if response_text not in answer
+                                                else answer
+                                            )
+                                        )
 
-                                    # Default agent name
-                                    if not current_agent_name:
-                                        current_agent_name = "Assistant"
+                                # Update last_agent_name for next iteration
+                                last_agent_name = current_agent_name
 
-                                    # Check if this is a handoff (agent switch)
-                                    is_handoff = last_agent_name is not None and last_agent_name != current_agent_name
+                                # Check if there are tool calls - if so, show "Thinking..." for agent-as-tool
+                                # Skip status for human tools as they require user interaction
+                                tool_calls = (
+                                    output.tool_calls
+                                    if hasattr(output, "tool_calls")
+                                    and output.tool_calls
+                                    else []
+                                )
+                                if tool_calls:
+                                    from aworld.models.model_response import ToolCall
+                                    from aworld.core.agent.base import is_agent_by_name
 
-                                    last_message_output = output
-                                    
-                                    # 🔧 FIX: Extract token stats from MessageOutput if not already collected from ChunkOutput
-                                    # This ensures we capture token stats even when STREAM=0 or no ChunkOutput was received
-                                    if not received_chunk_output or not stream_token_stats.get_current_stats():
-                                        try:
-                                            # Try to extract usage information from MessageOutput
-                                            usage = None
-                                            if hasattr(output, 'usage'):
-                                                usage = output.usage
-                                            elif hasattr(output, 'data') and hasattr(output.data, 'usage'):
-                                                usage = output.data.usage
-                                            
-                                            if usage:
-                                                input_tokens = getattr(usage, 'prompt_tokens', None) or getattr(usage, 'input_tokens', None)
-                                                output_tokens = getattr(usage, 'completion_tokens', None) or getattr(usage, 'output_tokens', None)
-                                                
-                                                # Get tool calls count
-                                                tool_calls_count = 0
-                                                if hasattr(output, 'tool_calls') and output.tool_calls:
-                                                    tool_calls_count = len(output.tool_calls)
-                                                
-                                                # Update stream_token_stats if we have valid token data
-                                                if input_tokens is not None or output_tokens is not None:
-                                                    model_name = None
-                                                    if hasattr(output, "metadata") and output.metadata:
-                                                        model_name = output.metadata.get("model_name")
-                                                    if not model_name and hasattr(output, "source") and output.source:
-                                                        model_name = getattr(output.source, "model", None)
-                                                    logger.info(f"📊 Extracting token stats from MessageOutput - agent: {current_agent_name}, model: {model_name}, input: {input_tokens}, output: {output_tokens}, tool_calls: {tool_calls_count}")
-                                                    stream_token_stats.update(
-                                                        agent_id=None,
-                                                        agent_name=current_agent_name,
-                                                        output_tokens=output_tokens if output_tokens is not None else 0,
-                                                        input_tokens=input_tokens,
-                                                        tool_calls_count=tool_calls_count,
-                                                        output_estimated=False,
-                                                        input_estimated=False,
-                                                        tool_calls_estimated=False,
-                                                        model_name=model_name,
-                                                    )
-                                                    logger.info(f"📊 Token stats extracted from MessageOutput - current stats: {stream_token_stats.get_current_stats()}")
-                                        except Exception as extract_error:
-                                            logger.warning(f"📊 Failed to extract token stats from MessageOutput: {extract_error}")
-                                    
-                                    # 💾 Save round when stats came from MessageOutput (STREAM=0 or no ChunkOutput)
-                                    if not saved_any_round:
-                                        stats = stream_token_stats.get_current_stats()
-                                        if stats and task_content:
-                                            try:
-                                                from ..history import JSONLHistory
-                                                history_path = Path.home() / ".aworld" / "cli_history.jsonl"
-                                                history_path.parent.mkdir(parents=True, exist_ok=True)
-                                                history = JSONLHistory(str(history_path), session_id=self.session_id)
-                                                duration_sec = elapsed_sec if elapsed_sec is not None else 0
-                                                model_name = stats.get("model_name") or stats.get("agent_name", "unknown")
-                                                token_stats = {
-                                                    "input_tokens": stats.get("input_tokens") or 0,
-                                                    "output_tokens": stats.get("output_tokens") or 0,
-                                                    "total_tokens": (stats.get("input_tokens") or 0) + (stats.get("output_tokens") or 0),
-                                                    "model_name": model_name,
-                                                    "duration_seconds": duration_sec,
-                                                }
-                                                history.store_string(task_content, token_stats=token_stats, aggregate_with_previous=saved_any_round)
-                                                saved_any_round = True
-                                                logger.info(f"💾 Saved round to history (from MessageOutput) - model: {model_name}")
-                                            except Exception as save_err:
-                                                logger.warning(f"💾 Failed to save round to history: {save_err}")
-                                    
-                                    # When STREAM=1: render message output; when STREAM=0: skip output, only update answer
-                                    if not stream_on:
-                                        logger.info(f"Rendering message output for agent: {current_agent_name}")
-                                        logger.info(f"Output: {output}")
-                                        logger.info(f"Answer: {answer}")
-                                        logger.info(f"Is handoff: {is_handoff}")
-                                        answer, _ = self._render_simple_message_output(output, answer, agent_name=current_agent_name, is_handoff=is_handoff, content_already_streamed=received_chunk_output)
-                                    else:
-                                        response_text = str(output.response) if hasattr(output, 'response') and output.response else ""
-                                        if response_text.strip():
-                                            answer = response_text if not answer else (response_text if response_text not in answer else answer)
-
-                                    # Update last_agent_name for next iteration
-                                    last_agent_name = current_agent_name
-                                    
-                                    # Check if there are tool calls - if so, show "Thinking..." for agent-as-tool
-                                    # Skip status for human tools as they require user interaction
-                                    tool_calls = output.tool_calls if hasattr(output, 'tool_calls') and output.tool_calls else []
-                                    if tool_calls:
-                                        from aworld.models.model_response import ToolCall
-                                        from aworld.core.agent.base import is_agent_by_name
-                                        has_agent_as_tool = False
-                                        for tool_call_output in tool_calls:
-                                            tool_call = None
-                                            if hasattr(tool_call_output, 'data'):
-                                                tool_call = tool_call_output.data
-                                            elif isinstance(tool_call_output, ToolCall):
-                                                tool_call = tool_call_output
-                                            else:
-                                                tool_call = tool_call_output
-                                            if tool_call:
-                                                function_name = ""
-                                                if hasattr(tool_call, 'function') and tool_call.function:
-                                                    function_name = getattr(tool_call.function, 'name', '')
-                                                if 'human' not in function_name.lower() and is_agent_by_name(function_name):
-                                                    has_agent_as_tool = True
-                                                    break
-                                        if has_agent_as_tool:
-                                            if has_pending_display:
-                                                ctrl.set_deferred_thinking("💭 Thinking...")
-                                            else:
-                                                ctrl.start_loading("💭 Thinking...")
-                                    elif not tool_calls and (current_agent_name or "").lower() != "aworld":
-                                        # No tool calls and not Aworld: agent may produce more output
+                                    has_agent_as_tool = False
+                                    for tool_call_output in tool_calls:
+                                        tool_call = None
+                                        if hasattr(tool_call_output, "data"):
+                                            tool_call = tool_call_output.data
+                                        elif isinstance(tool_call_output, ToolCall):
+                                            tool_call = tool_call_output
+                                        else:
+                                            tool_call = tool_call_output
+                                        if tool_call:
+                                            function_name = ""
+                                            if (
+                                                hasattr(tool_call, "function")
+                                                and tool_call.function
+                                            ):
+                                                function_name = getattr(
+                                                    tool_call.function, "name", ""
+                                                )
+                                            if (
+                                                "human" not in function_name.lower()
+                                                and is_agent_by_name(function_name)
+                                            ):
+                                                has_agent_as_tool = True
+                                                break
+                                    if has_agent_as_tool:
                                         if has_pending_display:
                                             ctrl.set_deferred_thinking("💭 Thinking...")
                                         else:
                                             ctrl.start_loading("💭 Thinking...")
-                                
-                                # Handle ToolResultOutput - add to buffer for gradual display
-                                elif isinstance(output, ToolResultOutput):
-                                    tr_lines = self._format_tool_result_display_lines(output)
-                                    if tr_lines:
-                                        ctrl.buffer.accumulated_tool_result_lines.extend(tr_lines)
-                                    stream_on = os.environ.get("STREAM", "0").lower() in ("1", "true", "yes")
-                                    has_pending_display = ctrl.has_any_pending(stream_on)
+                                elif (
+                                    not tool_calls
+                                    and (current_agent_name or "").lower() != "aworld"
+                                ):
+                                    # No tool calls and not Aworld: agent may produce more output
                                     if has_pending_display:
-                                        ctrl.set_pending_clear()
                                         ctrl.set_deferred_thinking("💭 Thinking...")
-                                    if stream_on and ctrl.buffer.has_tool_results() and ctrl.stream_live is None:
-                                        ctrl.stop_loading()
-                                        ctrl.status_start_time = datetime.now()
-                                        ctrl.ensure_live_running()
-                                    if not has_pending_display:
-                                        ctrl.stop_loading()
-                                        if ctrl.buffer.has_tool_results() and self.console:
-                                            _print_tool_result_lines(self.console, ctrl.buffer.accumulated_tool_result_lines)
-                                            # STREAM=0: clear tool results after printing to avoid multi-round accumulation
-                                            ctrl.buffer.accumulated_tool_result_lines.clear()
-                                            ctrl.buffer.displayed_tool_result_lines = 0
-                                        ctrl.start_loading("💭 Thinking...")
-                                
-                                # Handle StepOutput - don't interrupt Thinking status
-                                elif isinstance(output, StepOutput):
-                                    pass
-
-                                # Handle ChunkOutput - accumulate token and tool_calls stats, refresh display in real-time
-                                elif isinstance(output, ChunkOutput):
-                                    received_chunk_output = True
-                                    ctrl.streaming_mode = True
-                                    stream_on = os.environ.get("STREAM", "0").lower() in ("1", "true", "yes")
-                                    chunk = output.data if hasattr(output, "data") else getattr(output, "data", None)
-                                    if stream_on and chunk:
-                                        if content := getattr(chunk, "content", None):
-                                            ctrl.buffer.accumulated_content += content
-                                        if tool_calls := getattr(chunk, "tool_calls", None):
-                                            ctrl.buffer.accumulated_tool_calls = list(tool_calls)
-                                    meta = getattr(output, "metadata", None) or {}
-                                    out_tok = meta.get("output_tokens")
-                                    inp_tok = meta.get("input_tokens")
-                                    tc_count = meta.get("tool_calls_count")
-                                    tc_content_len = meta.get("tool_calls_content_length")
-                                    out_est = meta.get("output_tokens_estimated", False)
-                                    inp_est = meta.get("input_tokens_estimated", False)
-                                    tc_est = meta.get("tool_calls_count_estimated", False)
-                                    tc_content_est = meta.get("tool_calls_content_estimated", False)
-                                    agent_id = meta.get("agent_id")
-                                    agent_name = meta.get("agent_name")
-                                    logger.info(f"agent_name: {agent_name} output: {output} accumulated_tool_calls: {ctrl.buffer.accumulated_tool_calls}")
-                                    if out_tok is None or inp_tok is None or tc_count is None:
-                                        chunk = output.data if hasattr(output, "data") else getattr(output, "data", None)
-                                        if chunk:
-                                            u = getattr(chunk, "usage", None) or {}
-                                            if out_tok is None:
-                                                out_tok = u.get("completion_tokens")
-                                                if out_tok is None or out_tok == 0:
-                                                    content = getattr(chunk, "content", None) or ""
-                                                    out_tok = max(0, len(content) // 4)
-                                                    out_est = True
-                                            if inp_tok is None:
-                                                inp_tok = u.get("prompt_tokens")
-                                                if inp_tok is None or inp_tok == 0:
-                                                    inp_est = True
-                                            if tc_count is None:
-                                                tc_count = len(getattr(chunk, "tool_calls", None) or [])
-                                                tc_est = True
-                                            if tc_content_len is None and getattr(chunk, "tool_calls", None):
-                                                tc_content_len = sum(
-                                                    len(getattr(getattr(tc, "function", None), "arguments", None) or "")
-                                                    for tc in chunk.tool_calls
-                                                )
-                                                tc_content_est = True
-                                    if agent_id is None or agent_name is None:
-                                        if hasattr(self.swarm, "cur_agent") and self.swarm.cur_agent:
-                                            agent_id = agent_id or getattr(self.swarm.cur_agent, "id", lambda: None)()
-                                            agent_name = agent_name or getattr(self.swarm.cur_agent, "name", None)
-                                    model_name = meta.get("model_name")
-                                    # 🔧 FIX: Update token stats and log the update
-                                    if out_tok is not None or inp_tok is not None or tc_count is not None:
-                                        logger.info(f"📊 Updating token stats - agent: {agent_name}, model: {model_name}, input: {inp_tok}, output: {out_tok}, tool_calls: {tc_count}")
-                                        stream_token_stats.update(
-                                            agent_id, agent_name,
-                                            out_tok if out_tok is not None else 0,
-                                            inp_tok,
-                                            tc_count if tc_count is not None else 0,
-                                            output_estimated=out_est,
-                                            input_estimated=inp_est,
-                                            tool_calls_estimated=tc_est,
-                                            tool_calls_content_length=tc_content_len,
-                                            tool_calls_content_estimated=tc_content_est,
-                                            tool_calls=ctrl.buffer.accumulated_tool_calls if ctrl.buffer.accumulated_tool_calls else None,
-                                            content=ctrl.buffer.accumulated_content if ctrl.buffer.accumulated_content else None,
-                                            model_name=model_name,
-                                        )
-                                        logger.info(f"📊 Token stats updated successfully - current stats: {stream_token_stats.get_current_stats()}")
                                     else:
-                                        logger.warning(f"📊 No token data to update - out_tok: {out_tok}, inp_tok: {inp_tok}, tc_count: {tc_count}")
-                                    # When STREAM=1: buffer content; Live display is refreshed at fixed interval
-                                    if stream_on and self.console and (ctrl.buffer.has_content() or ctrl.buffer.has_tool_calls() or ctrl.buffer.has_tool_results() or stream_token_stats.get_current_stats()):
-                                        ctrl.ensure_live_running()
+                                        ctrl.start_loading("💭 Thinking...")
 
-                                # Handle other output types
-                                else:
+                            # Handle ToolResultOutput - add to buffer for gradual display
+                            elif isinstance(output, ToolResultOutput):
+                                tr_lines = self._format_tool_result_display_lines(
+                                    output
+                                )
+                                if tr_lines:
+                                    ctrl.buffer.accumulated_tool_result_lines.extend(
+                                        tr_lines
+                                    )
+                                stream_on = os.environ.get("STREAM", "0").lower() in (
+                                    "1",
+                                    "true",
+                                    "yes",
+                                )
+                                has_pending_display = ctrl.has_any_pending(stream_on)
+                                if has_pending_display:
+                                    ctrl.set_pending_clear()
+                                    ctrl.set_deferred_thinking("💭 Thinking...")
+                                if (
+                                    stream_on
+                                    and ctrl.buffer.has_tool_results()
+                                    and ctrl.stream_live is None
+                                ):
                                     ctrl.stop_loading()
-                                    
-                                    # Try to extract answer
-                                    extracted_answer = self._extract_answer_from_output(output)
-                                    if extracted_answer:
-                                        answer = extracted_answer or answer
-                                    
-                                    # Show generic output if it has meaningful content
-                                    if hasattr(output, 'data') and output.data:
-                                        data_str = str(output.data)
-                                        if data_str.strip() and len(data_str) > 10:
-                                            meta = getattr(output, "metadata", None) or {}
-                                            print_all = meta.get("print_all", False)
-                                            max_len = int(os.environ.get("AWORLD_CLI_MAX_RESULT_DISPLAY_LENGTH", "20000"))
-                                            display_str = data_str if print_all else data_str[:max_len]
-                                            if not print_all and len(data_str) > max_len:
-                                                display_str += f"\n\n[dim]... ({len(data_str) - max_len} more characters) ...[/dim]"
-                                            title = meta.get("title") or type(output).__name__
-                                            generic_panel = Panel(
-                                                display_str,
-                                                title=f"[dim]📦 {title}[/dim]",
-                                                border_style="dim",
-                                                padding=(1, 2)
+                                    ctrl.status_start_time = datetime.now()
+                                    ctrl.ensure_live_running()
+                                if not has_pending_display:
+                                    ctrl.stop_loading()
+                                    if ctrl.buffer.has_tool_results() and self.console:
+                                        _print_tool_result_lines(
+                                            self.console,
+                                            ctrl.buffer.accumulated_tool_result_lines,
+                                        )
+                                        # STREAM=0: clear tool results after printing to avoid multi-round accumulation
+                                        ctrl.buffer.accumulated_tool_result_lines.clear()
+                                        ctrl.buffer.displayed_tool_result_lines = 0
+                                    ctrl.start_loading("💭 Thinking...")
+
+                            # Handle StepOutput - don't interrupt Thinking status
+                            elif isinstance(output, StepOutput):
+                                pass
+
+                            # Handle ChunkOutput - accumulate token and tool_calls stats, refresh display in real-time
+                            elif isinstance(output, ChunkOutput):
+                                received_chunk_output = True
+                                ctrl.streaming_mode = True
+                                stream_on = os.environ.get("STREAM", "0").lower() in (
+                                    "1",
+                                    "true",
+                                    "yes",
+                                )
+                                chunk = (
+                                    output.data
+                                    if hasattr(output, "data")
+                                    else getattr(output, "data", None)
+                                )
+                                if stream_on and chunk:
+                                    if content := getattr(chunk, "content", None):
+                                        ctrl.buffer.accumulated_content += content
+                                    if tool_calls := getattr(chunk, "tool_calls", None):
+                                        ctrl.buffer.accumulated_tool_calls = list(
+                                            tool_calls
+                                        )
+                                meta = getattr(output, "metadata", None) or {}
+                                out_tok = meta.get("output_tokens")
+                                inp_tok = meta.get("input_tokens")
+                                tc_count = meta.get("tool_calls_count")
+                                tc_content_len = meta.get("tool_calls_content_length")
+                                out_est = meta.get("output_tokens_estimated", False)
+                                inp_est = meta.get("input_tokens_estimated", False)
+                                tc_est = meta.get("tool_calls_count_estimated", False)
+                                tc_content_est = meta.get(
+                                    "tool_calls_content_estimated", False
+                                )
+                                agent_id = meta.get("agent_id")
+                                agent_name = meta.get("agent_name")
+                                logger.info(
+                                    f"agent_name: {agent_name} output: {output} accumulated_tool_calls: {ctrl.buffer.accumulated_tool_calls}"
+                                )
+                                if (
+                                    out_tok is None
+                                    or inp_tok is None
+                                    or tc_count is None
+                                ):
+                                    chunk = (
+                                        output.data
+                                        if hasattr(output, "data")
+                                        else getattr(output, "data", None)
+                                    )
+                                    if chunk:
+                                        u = getattr(chunk, "usage", None) or {}
+                                        if out_tok is None:
+                                            out_tok = u.get("completion_tokens")
+                                            if out_tok is None or out_tok == 0:
+                                                content = (
+                                                    getattr(chunk, "content", None)
+                                                    or ""
+                                                )
+                                                out_tok = max(0, len(content) // 4)
+                                                out_est = True
+                                        if inp_tok is None:
+                                            inp_tok = u.get("prompt_tokens")
+                                            if inp_tok is None or inp_tok == 0:
+                                                inp_est = True
+                                        if tc_count is None:
+                                            tc_count = len(
+                                                getattr(chunk, "tool_calls", None) or []
                                             )
-                                            self.console.print(generic_panel)
-                                            self.console.print()
-                        finally:
-                            await ctrl.wait_for_display_done()
-                            ctrl.stop_loading()
-                            # 🔧 FIX: Log final token stats before exiting consume_stream
-                            logger.info(f"📊 Finishing consume_stream - final token stats: {stream_token_stats.get_current_stats() if stream_token_stats else None}")
-                    
-                    except (asyncio.CancelledError, KeyboardInterrupt):
-                        logger.info(f"📊 consume_stream interrupted - token stats: {stream_token_stats.get_current_stats() if stream_token_stats else None}")
-                        raise  # Re-raise so caller can handle (e.g. continue to next prompt)
-                    except Exception as e:
-                        logger.error(f"📊 consume_stream error - token stats: {stream_token_stats.get_current_stats() if stream_token_stats else None}")
-                        if self.console:
-                            error_body = Text("Error in stream consumption: ")
-                            error_body.append(str(e))
-                            error_panel = Panel(
-                                error_body,
-                                title="[bold red]❌ Stream Error[/bold red]",
-                                border_style="red",
-                                padding=(1, 2)
-                            )
-                            self.console.print(error_panel)
-                            self.console.print()
-                        raise
-                
-                # Consume all stream events (Ctrl+C raises CancelledError/KeyboardInterrupt → abort and return)
-                try:
-                    await consume_stream()
-                except (asyncio.CancelledError, KeyboardInterrupt):
-                    if self.console:
-                        self.console.print("\n[yellow]⏹ Interrupted.[/yellow]")
-                    return answer or ""
-                
-                # 🔥 Hook: POST_RUN_TASK
-                hook_kwargs = {
-                    'task': task,
-                    'result': answer,
-                    'task_id': task.id,
-                    'session_id': task.session_id
-                }
-                hook_result = await self._execute_hooks(ExecutorHookPoint.POST_RUN_TASK, **hook_kwargs)
-                # Get updated result from kwargs
-                answer = hook_kwargs.get('result', answer)
-
-                # Try to get final result if task is still running
-                # Note: After stream_events() completes, the task may be cancelled, so we handle CancelledError
-                if hasattr(outputs, '_run_impl_task') and outputs._run_impl_task and not outputs.is_complete:
-                    try:
-                        # Wait with timeout to avoid hanging
-                        final_result = await asyncio.wait_for(outputs._run_impl_task, timeout=1.0)
-                        if self.console:
-                            self.console.print(f"[dim]📋 Final result received: {type(final_result)}[/dim]")
-                        
-                        # Extract answer from final result
-                        if final_result and isinstance(final_result, dict):
-                            if task.id in final_result:
-                                task_response = final_result[task.id]
-                                if self.console:
-                                    self.console.print(f"[dim]📋 TaskResponse type: {type(task_response)}[/dim]")
-                                
-                                # Try different ways to get the answer
-                                if hasattr(task_response, 'answer'):
-                                    answer = task_response.answer or answer
-                                    if self.console:
-                                        self.console.print(f"[dim]✅ Got answer from .answer attribute[/dim]")
-                                elif isinstance(task_response, dict):
-                                    answer = task_response.get('answer', '') or answer
-                                    if self.console:
-                                        self.console.print(f"[dim]✅ Got answer from dict[/dim]")
+                                            tc_est = True
+                                        if tc_content_len is None and getattr(
+                                            chunk, "tool_calls", None
+                                        ):
+                                            tc_content_len = sum(
+                                                len(
+                                                    getattr(
+                                                        getattr(tc, "function", None),
+                                                        "arguments",
+                                                        None,
+                                                    )
+                                                    or ""
+                                                )
+                                                for tc in chunk.tool_calls
+                                            )
+                                            tc_content_est = True
+                                if agent_id is None or agent_name is None:
+                                    if (
+                                        hasattr(self.swarm, "cur_agent")
+                                        and self.swarm.cur_agent
+                                    ):
+                                        agent_id = (
+                                            agent_id
+                                            or getattr(
+                                                self.swarm.cur_agent, "id", lambda: None
+                                            )()
+                                        )
+                                        agent_name = agent_name or getattr(
+                                            self.swarm.cur_agent, "name", None
+                                        )
+                                model_name = meta.get("model_name")
+                                # 🔧 FIX: Update token stats and log the update
+                                if (
+                                    out_tok is not None
+                                    or inp_tok is not None
+                                    or tc_count is not None
+                                ):
+                                    logger.info(
+                                        f"📊 Updating token stats - agent: {agent_name}, model: {model_name}, input: {inp_tok}, output: {out_tok}, tool_calls: {tc_count}"
+                                    )
+                                    stream_token_stats.update(
+                                        agent_id,
+                                        agent_name,
+                                        out_tok if out_tok is not None else 0,
+                                        inp_tok,
+                                        tc_count if tc_count is not None else 0,
+                                        output_estimated=out_est,
+                                        input_estimated=inp_est,
+                                        tool_calls_estimated=tc_est,
+                                        tool_calls_content_length=tc_content_len,
+                                        tool_calls_content_estimated=tc_content_est,
+                                        tool_calls=ctrl.buffer.accumulated_tool_calls
+                                        if ctrl.buffer.accumulated_tool_calls
+                                        else None,
+                                        content=ctrl.buffer.accumulated_content
+                                        if ctrl.buffer.accumulated_content
+                                        else None,
+                                        model_name=model_name,
+                                    )
+                                    logger.info(
+                                        f"📊 Token stats updated successfully - current stats: {stream_token_stats.get_current_stats()}"
+                                    )
                                 else:
-                                    answer = str(task_response) if task_response else answer
-                                    if self.console:
-                                        self.console.print(f"[dim]✅ Got answer from str conversion[/dim]")
+                                    logger.warning(
+                                        f"📊 No token data to update - out_tok: {out_tok}, inp_tok: {inp_tok}, tc_count: {tc_count}"
+                                    )
+                                # When STREAM=1: buffer content; Live display is refreshed at fixed interval
+                                if (
+                                    stream_on
+                                    and self.console
+                                    and (
+                                        ctrl.buffer.has_content()
+                                        or ctrl.buffer.has_tool_calls()
+                                        or ctrl.buffer.has_tool_results()
+                                        or stream_token_stats.get_current_stats()
+                                    )
+                                ):
+                                    ctrl.ensure_live_running()
+
+                            # Handle other output types
                             else:
-                                if self.console:
-                                    self.console.print(f"[yellow]⚠️ Task ID '{task.id}' not found in result[/yellow]")
-                                    self.console.print(f"[dim]Available keys: {list(final_result.keys())}[/dim]")
-                    except asyncio.CancelledError:
-                        # Task was cancelled, which is normal after stream completes
-                        # No need to display this to the user as it's expected behavior
-                        pass
-                    except asyncio.TimeoutError:
-                        # Task is still running, but we'll use what we have
-                        logger.error(f"console|TimeoutError: Task still running, using streamed answer")
-                        # if self.console:
-                        #     self.console.print(f"[dim]ℹ️ Task still running, using streamed answer[/dim]")
-                    except Exception as e:
-                        logger.error(f"console|Exception: Error waiting for final result: {e}")
-                        # if self.console:
-                        #     self.console.print(f"[yellow]⚠️ Error waiting for final result: {e}[/yellow]")
-                
-                # Return answer without printing (already displayed in stream)
-                # 💾 Save query to history (only if not already saved per round)
-                try:
-                    if not saved_any_round:
-                        from ..history import JSONLHistory
-                        
-                        history_path = Path.home() / ".aworld" / "cli_history.jsonl"
-                        history_path.parent.mkdir(parents=True, exist_ok=True)
-                        history = JSONLHistory(str(history_path), session_id=self.session_id)
-                        
-                        stats = stream_token_stats.get_stats_for_history() if stream_token_stats else None
-                        logger.info(f"💾 Final save - stream_token_stats exists: {stream_token_stats is not None}, stats: {stats}")
-                        
-                        # If no stats from stream, try to extract from last_message_output
-                        if not stats and last_message_output:
-                            logger.info(f"💾 No stats from stream, trying to extract from last_message_output")
-                            try:
-                                # Try to get usage from message output
-                                usage = None
-                                if hasattr(last_message_output, 'usage'):
-                                    usage = last_message_output.usage
-                                elif hasattr(last_message_output, 'data') and hasattr(last_message_output.data, 'usage'):
-                                    usage = last_message_output.data.usage
-                                
-                                if usage:
-                                    # Extract token counts from usage
-                                    input_tokens = getattr(usage, 'prompt_tokens', None) or getattr(usage, 'input_tokens', None) or 0
-                                    output_tokens = getattr(usage, 'completion_tokens', None) or getattr(usage, 'output_tokens', None) or 0
-                                    
-                                    # Get model name (original LLM model) and agent name
-                                    model_name = None
-                                    agent_name = "unknown"
-                                    if hasattr(last_message_output, 'metadata') and last_message_output.metadata:
-                                        model_name = last_message_output.metadata.get('model_name')
-                                        agent_name = last_message_output.metadata.get('agent_name') or last_message_output.metadata.get('from_agent') or "unknown"
-                                    if not model_name and hasattr(last_message_output, 'source') and last_message_output.source:
-                                        model_name = getattr(last_message_output.source, 'model', None)
-                                    if not agent_name and hasattr(self.swarm, 'cur_agent') and self.swarm.cur_agent:
-                                        agent_name = getattr(self.swarm.cur_agent, 'name', None) or "unknown"
-                                    
-                                    stats = {
-                                        "input_tokens": input_tokens,
-                                        "output_tokens": output_tokens,
-                                        "model_name": model_name,
-                                        "agent_name": agent_name,
-                                    }
-                                    logger.info(f"💾 Extracted stats from last_message_output: {stats}")
-                            except Exception as extract_error:
-                                logger.warning(f"💾 Failed to extract stats from last_message_output: {extract_error}")
-                        
-                        # Prepare token_stats for JSONLHistory.store_string()
-                        token_stats = None
-                        if stats:
-                            duration_seconds = time.time() - chat_start_time
-                            model_name = stats.get("model_name") or stats.get("agent_name", "unknown")
-                            token_stats = {
-                                "input_tokens": stats.get("input_tokens") or 0,
-                                "output_tokens": stats.get("output_tokens") or 0,
-                                "total_tokens": (stats.get("input_tokens") or 0) + (stats.get("output_tokens") or 0),
-                                "model_name": model_name,
-                                "duration_seconds": duration_seconds,
-                            }
-                            logger.info(f"💾 Prepared token_stats for history: {token_stats}")
-                        else:
-                            logger.warning(f"💾 No token stats available - saving query without token info")
-                        
-                        # Store to history
-                        history.store_string(task_content, token_stats=token_stats)
-                        logger.info(f"💾 Successfully saved query to history with token_stats: {token_stats is not None}")
-                    
-                except Exception as e:
-                    logger.error(f"💾 Failed to save to history: {e}")
-                    import traceback
-                    logger.error(f"💾 Traceback: {traceback.format_exc()}")
-                    # Don't fail the whole request if history save fails
+                                ctrl.stop_loading()
 
+                                # Try to extract answer
+                                extracted_answer = self._extract_answer_from_output(
+                                    output
+                                )
+                                if extracted_answer:
+                                    answer = extracted_answer or answer
 
-                return answer
-                
-            except Exception as err:
-                # 🔥 Hook: ON_TASK_ERROR
-                try:
-                    await self._execute_hooks(
-                        ExecutorHookPoint.ON_TASK_ERROR,
-                        error=err,
-                        task_id=getattr(task, 'id', None) if 'task' in locals() else None,
-                        session_id=self.session_id
+                                # Show generic output if it has meaningful content
+                                if hasattr(output, "data") and output.data:
+                                    data_str = str(output.data)
+                                    if data_str.strip() and len(data_str) > 10:
+                                        meta = getattr(output, "metadata", None) or {}
+                                        print_all = meta.get("print_all", False)
+                                        max_len = int(
+                                            os.environ.get(
+                                                "AWORLD_CLI_MAX_RESULT_DISPLAY_LENGTH",
+                                                "20000",
+                                            )
+                                        )
+                                        display_str = (
+                                            data_str
+                                            if print_all
+                                            else data_str[:max_len]
+                                        )
+                                        if not print_all and len(data_str) > max_len:
+                                            display_str += f"\n\n[dim]... ({len(data_str) - max_len} more characters) ...[/dim]"
+                                        title = (
+                                            meta.get("title") or type(output).__name__
+                                        )
+                                        generic_panel = Panel(
+                                            display_str,
+                                            title=f"[dim]📦 {title}[/dim]",
+                                            border_style="dim",
+                                            padding=(1, 2),
+                                        )
+                                        self.console.print(generic_panel)
+                                        self.console.print()
+                    finally:
+                        await ctrl.wait_for_display_done()
+                        ctrl.stop_loading()
+                        # 🔧 FIX: Log final token stats before exiting consume_stream
+                        logger.info(
+                            f"📊 Finishing consume_stream - final token stats: {stream_token_stats.get_current_stats() if stream_token_stats else None}"
+                        )
+
+                except (asyncio.CancelledError, KeyboardInterrupt):
+                    logger.info(
+                        f"📊 consume_stream interrupted - token stats: {stream_token_stats.get_current_stats() if stream_token_stats else None}"
                     )
-                except Exception as hook_err:
-                    # Don't let hook errors mask the original error
+                    raise  # Re-raise so caller can handle (e.g. continue to next prompt)
+                except Exception as e:
+                    logger.error(
+                        f"📊 consume_stream error - token stats: {stream_token_stats.get_current_stats() if stream_token_stats else None}"
+                    )
                     if self.console:
-                        self.console.print(f"[yellow]⚠️ Hook error: {hook_err}[/yellow]")
+                        error_body = Text("Error in stream consumption: ")
+                        error_body.append(str(e))
+                        error_panel = Panel(
+                            error_body,
+                            title="[bold red]❌ Stream Error[/bold red]",
+                            border_style="red",
+                            padding=(1, 2),
+                        )
+                        self.console.print(error_panel)
+                        self.console.print()
+                    raise
 
-                error_msg = f"Error: {err}, traceback: {traceback.format_exc()}"
+            # Consume all stream events (Ctrl+C raises CancelledError/KeyboardInterrupt → abort and return)
+            try:
+                await consume_stream()
+            except (asyncio.CancelledError, KeyboardInterrupt):
                 if self.console:
-                    self.console.print("[red]❌ [/red]", end=" ")
-                    self.console.print(error_msg, markup=False)
-                raise
-    
+                    self.console.print("\n[yellow]⏹ Interrupted.[/yellow]")
+                return answer or ""
+
+            # 🔥 Hook: POST_RUN_TASK
+            hook_kwargs = {
+                "task": task,
+                "result": answer,
+                "task_id": task.id,
+                "session_id": task.session_id,
+            }
+            hook_result = await self._execute_hooks(
+                ExecutorHookPoint.POST_RUN_TASK, **hook_kwargs
+            )
+            # Get updated result from kwargs
+            answer = hook_kwargs.get("result", answer)
+
+            # Try to get final result if task is still running
+            # Note: After stream_events() completes, the task may be cancelled, so we handle CancelledError
+            if (
+                hasattr(outputs, "_run_impl_task")
+                and outputs._run_impl_task
+                and not outputs.is_complete
+            ):
+                try:
+                    # Wait with timeout to avoid hanging
+                    final_result = await asyncio.wait_for(
+                        outputs._run_impl_task, timeout=1.0
+                    )
+                    if self.console:
+                        self.console.print(
+                            f"[dim]📋 Final result received: {type(final_result)}[/dim]"
+                        )
+
+                    # Extract answer from final result
+                    if final_result and isinstance(final_result, dict):
+                        if task.id in final_result:
+                            task_response = final_result[task.id]
+                            if self.console:
+                                self.console.print(
+                                    f"[dim]📋 TaskResponse type: {type(task_response)}[/dim]"
+                                )
+
+                            # Try different ways to get the answer
+                            if hasattr(task_response, "answer"):
+                                answer = task_response.answer or answer
+                                if self.console:
+                                    self.console.print(
+                                        f"[dim]✅ Got answer from .answer attribute[/dim]"
+                                    )
+                            elif isinstance(task_response, dict):
+                                answer = task_response.get("answer", "") or answer
+                                if self.console:
+                                    self.console.print(
+                                        f"[dim]✅ Got answer from dict[/dim]"
+                                    )
+                            else:
+                                answer = str(task_response) if task_response else answer
+                                if self.console:
+                                    self.console.print(
+                                        f"[dim]✅ Got answer from str conversion[/dim]"
+                                    )
+                        else:
+                            if self.console:
+                                self.console.print(
+                                    f"[yellow]⚠️ Task ID '{task.id}' not found in result[/yellow]"
+                                )
+                                self.console.print(
+                                    f"[dim]Available keys: {list(final_result.keys())}[/dim]"
+                                )
+                except asyncio.CancelledError:
+                    # Task was cancelled, which is normal after stream completes
+                    # No need to display this to the user as it's expected behavior
+                    pass
+                except asyncio.TimeoutError:
+                    # Task is still running, but we'll use what we have
+                    logger.error(
+                        f"console|TimeoutError: Task still running, using streamed answer"
+                    )
+                    # if self.console:
+                    #     self.console.print(f"[dim]ℹ️ Task still running, using streamed answer[/dim]")
+                except Exception as e:
+                    logger.error(
+                        f"console|Exception: Error waiting for final result: {e}"
+                    )
+                    # if self.console:
+                    #     self.console.print(f"[yellow]⚠️ Error waiting for final result: {e}[/yellow]")
+
+            # Return answer without printing (already displayed in stream)
+            # 💾 Save query to history (only if not already saved per round)
+            try:
+                if not saved_any_round:
+                    from ..history import JSONLHistory
+
+                    history_path = Path.home() / ".aworld" / "cli_history.jsonl"
+                    history_path.parent.mkdir(parents=True, exist_ok=True)
+                    history = JSONLHistory(
+                        str(history_path), session_id=self.session_id
+                    )
+
+                    stats = (
+                        stream_token_stats.get_stats_for_history()
+                        if stream_token_stats
+                        else None
+                    )
+                    logger.info(
+                        f"💾 Final save - stream_token_stats exists: {stream_token_stats is not None}, stats: {stats}"
+                    )
+
+                    # If no stats from stream, try to extract from last_message_output
+                    if not stats and last_message_output:
+                        logger.info(
+                            f"💾 No stats from stream, trying to extract from last_message_output"
+                        )
+                        try:
+                            # Try to get usage from message output
+                            usage = None
+                            if hasattr(last_message_output, "usage"):
+                                usage = last_message_output.usage
+                            elif hasattr(last_message_output, "data") and hasattr(
+                                last_message_output.data, "usage"
+                            ):
+                                usage = last_message_output.data.usage
+
+                            if usage:
+                                # Extract token counts from usage
+                                input_tokens = (
+                                    getattr(usage, "prompt_tokens", None)
+                                    or getattr(usage, "input_tokens", None)
+                                    or 0
+                                )
+                                output_tokens = (
+                                    getattr(usage, "completion_tokens", None)
+                                    or getattr(usage, "output_tokens", None)
+                                    or 0
+                                )
+
+                                # Get model name (original LLM model) and agent name
+                                model_name = None
+                                agent_name = "unknown"
+                                if (
+                                    hasattr(last_message_output, "metadata")
+                                    and last_message_output.metadata
+                                ):
+                                    model_name = last_message_output.metadata.get(
+                                        "model_name"
+                                    )
+                                    agent_name = (
+                                        last_message_output.metadata.get("agent_name")
+                                        or last_message_output.metadata.get(
+                                            "from_agent"
+                                        )
+                                        or "unknown"
+                                    )
+                                if (
+                                    not model_name
+                                    and hasattr(last_message_output, "source")
+                                    and last_message_output.source
+                                ):
+                                    model_name = getattr(
+                                        last_message_output.source, "model", None
+                                    )
+                                if (
+                                    not agent_name
+                                    and hasattr(self.swarm, "cur_agent")
+                                    and self.swarm.cur_agent
+                                ):
+                                    agent_name = (
+                                        getattr(self.swarm.cur_agent, "name", None)
+                                        or "unknown"
+                                    )
+
+                                stats = {
+                                    "input_tokens": input_tokens,
+                                    "output_tokens": output_tokens,
+                                    "model_name": model_name,
+                                    "agent_name": agent_name,
+                                }
+                                logger.info(
+                                    f"💾 Extracted stats from last_message_output: {stats}"
+                                )
+                        except Exception as extract_error:
+                            logger.warning(
+                                f"💾 Failed to extract stats from last_message_output: {extract_error}"
+                            )
+
+                    # Prepare token_stats for JSONLHistory.store_string()
+                    token_stats = None
+                    if stats:
+                        duration_seconds = time.time() - chat_start_time
+                        model_name = stats.get("model_name") or stats.get(
+                            "agent_name", "unknown"
+                        )
+                        token_stats = {
+                            "input_tokens": stats.get("input_tokens") or 0,
+                            "output_tokens": stats.get("output_tokens") or 0,
+                            "total_tokens": (stats.get("input_tokens") or 0)
+                            + (stats.get("output_tokens") or 0),
+                            "model_name": model_name,
+                            "duration_seconds": duration_seconds,
+                        }
+                        logger.info(
+                            f"💾 Prepared token_stats for history: {token_stats}"
+                        )
+                    else:
+                        logger.warning(
+                            f"💾 No token stats available - saving query without token info"
+                        )
+
+                    # Store to history
+                    history.store_string(task_content, token_stats=token_stats)
+                    logger.info(
+                        f"💾 Successfully saved query to history with token_stats: {token_stats is not None}"
+                    )
+
+            except Exception as e:
+                logger.error(f"💾 Failed to save to history: {e}")
+                import traceback
+
+                logger.error(f"💾 Traceback: {traceback.format_exc()}")
+                # Don't fail the whole request if history save fails
+
+            return answer
+
+        except Exception as err:
+            # 🔥 Hook: ON_TASK_ERROR
+            try:
+                await self._execute_hooks(
+                    ExecutorHookPoint.ON_TASK_ERROR,
+                    error=err,
+                    task_id=getattr(task, "id", None) if "task" in locals() else None,
+                    session_id=self.session_id,
+                )
+            except Exception as hook_err:
+                # Don't let hook errors mask the original error
+                if self.console:
+                    self.console.print(f"[yellow]⚠️ Hook error: {hook_err}[/yellow]")
+
+            error_msg = f"Error: {err}, traceback: {traceback.format_exc()}"
+            if self.console:
+                self.console.print("[red]❌ [/red]", end=" ")
+                self.console.print(error_msg, markup=False)
+            raise
+
     # Note: _format_tool_call, _format_tool_calls, _render_message_output,
     # _render_tool_result_output, _extract_answer_from_output are now inherited from BaseAgentExecutor
 
+    async def _get_stream_outputs(self, message: Union[str, tuple[str, List[str]]]):
+        """
+        Get streaming outputs for a chat message without consuming the stream.
+        This is used by HTTP streaming endpoint.
+
+        Args:
+            message: User message (string) or tuple of (text, image_urls)
+
+        Returns:
+            StreamingOutputs object with stream_events() method
+        """
+        load_dotenv()
+        init_middlewares()
+
+        if isinstance(message, tuple):
+            task_content, image_urls = message
+        else:
+            task_content = message
+            image_urls = None
+
+        self._update_session_last_used(self.session_id)
+        task = await self._build_task(
+            task_content, session_id=self.session_id, image_urls=image_urls
+        )
+
+        hook_kwargs = {"task": task, "task_id": task.id, "session_id": task.session_id}
+        await self._execute_hooks(ExecutorHookPoint.PRE_RUN_TASK, **hook_kwargs)
+        task = hook_kwargs.get("task", task)
+
+        return Runners.streamed_run_task(task=task)
+
     async def _create_workspace(self, session_id: str):
         """Create local workspace for the session.
-        
+
         Args:
             session_id: Session ID for the workspace
-            
+
         Returns:
             WorkSpace instance or None if WorkSpace is not available
         """
         if WorkSpace is None:
             return None
-        
+
         # Create workspace in current directory under .aworld/workspaces
         workspace_base = Path.cwd() / ".aworld" / "workspaces"
-        os.environ['WORKSPACE_PATH'] = str(workspace_base)
+        os.environ["WORKSPACE_PATH"] = str(workspace_base)
         workspace_base.mkdir(parents=True, exist_ok=True)
-        
+
         # Create workspace storage path
         workspace_path = workspace_base / session_id
-        
+
         # Create local workspace
         workspace = WorkSpace.from_local_storages(
-            session_id=session_id,
-            storage_path=str(workspace_path)
+            session_id=session_id, storage_path=str(workspace_path)
         )
-        
+
         return workspace
-    
+
     def get_skill_status(self) -> Dict[str, Any]:
         """
         Get skill status from swarm agents.
-        
+
         Returns:
             Dictionary with 'total', 'active', 'inactive' counts, and 'active_names' list
-            
+
         Example:
             >>> executor = LocalAgentExecutor(swarm)
             >>> status = executor.get_skill_status()
@@ -1062,61 +1496,74 @@ class LocalAgentExecutor(BaseAgentExecutor):
         active = 0
         inactive = 0
         active_names = []
-        
+
         try:
             # Collect all skills from all agents in swarm
             all_skills = {}
-            
+
             # Try multiple ways to get agents from swarm
             agents_to_check = []
-            
+
             # Method 1: Try agent_graph.agents (most reliable after initialization)
-            if hasattr(self.swarm, 'agent_graph') and self.swarm.agent_graph:
-                if hasattr(self.swarm.agent_graph, 'agents') and self.swarm.agent_graph.agents:
+            if hasattr(self.swarm, "agent_graph") and self.swarm.agent_graph:
+                if (
+                    hasattr(self.swarm.agent_graph, "agents")
+                    and self.swarm.agent_graph.agents
+                ):
                     if isinstance(self.swarm.agent_graph.agents, dict):
                         agents_to_check.extend(self.swarm.agent_graph.agents.values())
                     elif isinstance(self.swarm.agent_graph.agents, (list, tuple)):
                         agents_to_check.extend(self.swarm.agent_graph.agents)
-            
+
             # Method 2: Try swarm.agents (direct access)
-            if not agents_to_check and hasattr(self.swarm, 'agents') and self.swarm.agents:
+            if (
+                not agents_to_check
+                and hasattr(self.swarm, "agents")
+                and self.swarm.agents
+            ):
                 if isinstance(self.swarm.agents, dict):
                     agents_to_check.extend(self.swarm.agents.values())
                 elif isinstance(self.swarm.agents, (list, tuple)):
                     agents_to_check.extend(self.swarm.agents)
                 else:
                     agents_to_check.append(self.swarm.agents)
-            
+
             # Method 3: Try _communicate_agent (root agent)
-            if not agents_to_check and hasattr(self.swarm, '_communicate_agent'):
+            if not agents_to_check and hasattr(self.swarm, "_communicate_agent"):
                 communicate_agent = self.swarm._communicate_agent
                 if communicate_agent:
                     if isinstance(communicate_agent, list):
                         agents_to_check.extend(communicate_agent)
                     else:
                         agents_to_check.append(communicate_agent)
-            
+
             # Method 4: Try topology (initial agents)
-            if not agents_to_check and hasattr(self.swarm, 'topology') and self.swarm.topology:
+            if (
+                not agents_to_check
+                and hasattr(self.swarm, "topology")
+                and self.swarm.topology
+            ):
                 for item in self.swarm.topology:
-                    if hasattr(item, 'skill_configs'):
+                    if hasattr(item, "skill_configs"):
                         agents_to_check.append(item)
                     elif isinstance(item, (list, tuple)):
-                        agents_to_check.extend([a for a in item if hasattr(a, 'skill_configs')])
-            
+                        agents_to_check.extend(
+                            [a for a in item if hasattr(a, "skill_configs")]
+                        )
+
             # Collect skills from all found agents
             for agent in agents_to_check:
-                if hasattr(agent, 'skill_configs') and agent.skill_configs:
+                if hasattr(agent, "skill_configs") and agent.skill_configs:
                     if isinstance(agent.skill_configs, dict):
                         all_skills.update(agent.skill_configs)
-            
+
             total = len(all_skills)
-            
+
             # Count active and inactive skills, collect active names
             for skill_name, skill_config in all_skills.items():
                 if isinstance(skill_config, dict):
                     # Check if skill is marked as active in config
-                    if skill_config.get('active', False):
+                    if skill_config.get("active", False):
                         active += 1
                         active_names.append(skill_name)
                     else:
@@ -1124,18 +1571,18 @@ class LocalAgentExecutor(BaseAgentExecutor):
                 else:
                     # If skill_config is not a dict, count as inactive
                     inactive += 1
-                    
+
         except Exception:
             # If any error occurs, return zeros
             # Don't print error to avoid cluttering startup message
             pass
-        
+
         return {
-            'total': total,
-            'active': active,
-            'inactive': inactive,
-            'active_names': active_names
+            "total": total,
+            "active": active,
+            "inactive": inactive,
+            "active_names": active_names,
         }
 
-__all__ = ["LocalAgentExecutor"]
 
+__all__ = ["LocalAgentExecutor"]
